@@ -59,6 +59,7 @@ pub fn build(b: *std.Build) !void {
     // All our steps which we'll hook up later. The steps are shown
     // up here just so that they are more self-documenting.
     const cli_helper_step = b.step("cli-helper", "Build the Ghostty CLI helper");
+    const gtk_embed_step = b.step("gtk-embed-lib", "Build the Linux GTK embedding shared library");
     const run_step = b.step("run", "Run the app");
     const run_valgrind_step = b.step(
         "run-valgrind",
@@ -85,6 +86,28 @@ pub fn build(b: *std.Build) !void {
     // Ghostty executable, the actual runnable Ghostty program.
     const exe = try buildpkg.GhosttyExe.init(b, &config, &deps);
     cli_helper_step.dependOn(&exe.install_step.step);
+
+    if (config.target.result.os.tag == .linux) {
+        const gtk_embed = b.addLibrary(.{
+            .name = "ghostty-gtk-embed",
+            .linkage = .dynamic,
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/main_gtk_embed.zig"),
+                .target = config.target,
+                .optimize = config.optimize,
+                .strip = config.strip,
+                .omit_frame_pointer = config.strip,
+                .unwind_tables = if (config.strip) .none else .sync,
+            }),
+            .use_llvm = true,
+        });
+        _ = try deps.add(gtk_embed);
+        const gtk_embed_install = b.addInstallLibFile(
+            gtk_embed.getEmittedBin(),
+            "libghostty-gtk-embed.so",
+        );
+        gtk_embed_step.dependOn(&gtk_embed_install.step);
+    }
 
     // Ghostty docs
     const docs = try buildpkg.GhosttyDocs.init(b, &deps);

@@ -89,7 +89,7 @@ pub const Artifact = enum {
 
         return switch (builtin.output_mode) {
             .Exe => .exe,
-            .Lib => .lib,
+            .Lib => if (options.app_runtime == .gtk) .exe else .lib,
             else => {
                 @compileLog(builtin.output_mode);
                 @compileError("unsupported artifact output mode");
